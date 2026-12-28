@@ -78,13 +78,13 @@ async function bacaFoto(file) {
     const kategori = Object.keys(KATEGORI);
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { bukaMasuk(); return info('Masuk dulu untuk membaca foto.'); }
-    const r = await fetch('/api/baca', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-      body: JSON.stringify({ foto: await kecilkan(file) })
-    });
-    const h = await r.json();
-    if (!r.ok) throw new Error(h.error || r.status);
+    const { data: h, error } = await sb.functions.invoke('baca', { body: { foto: await kecilkan(file) } });
+    if (error) {
+      const r = error.context;
+      if (r?.status === 404) throw new Error('fungsi "baca" belum dipasang di Supabase');
+      const isi = await r?.json?.().catch(() => null);
+      throw new Error(isi?.error || isi?.message || error.message);
+    }
     const tgl = /^\d{4}-\d{2}-\d{2}$/.test(h.tanggal) && h.tanggal <= tanggalLokal() ? h.tanggal : tanggalLokal();
     const item = (h.item || []).map(x => ({ ket: String(x.ket || 'struk'), jumlah: Math.round(+x.jumlah) || 0, kategori: kategori.includes(x.kategori) ? x.kategori : 'Lainnya', tanggal: tgl })).filter(x => x.jumlah > 0);
     if (!item.length) return info('Tidak ada pengeluaran yang terbaca dari foto itu.');
