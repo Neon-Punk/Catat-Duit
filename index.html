@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f6b50">
+<title>CatatDuit</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f6f3;--card:#fff;--ink:#17211d;--sub:#66736d;--line:#e2e7e3;--acc:#0f6b50;--muda:#a9b5ae;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#101513;--card:#19211e;--ink:#e8eeea;--sub:#97a59e;--line:#2a3531;--acc:#3fb68f;--muda:#55655e;--bad:#f2a19b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:16px 16px 220px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px}
+button.utama{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+header{display:flex;align-items:center;justify-content:space-between}
+.total{font-size:34px;font-weight:700;margin:12px 0 0}
+.sub{color:var(--sub);font-size:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
+h2{font-size:15px;margin:0 0 8px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.item{padding:9px 0;border-top:1px solid var(--line)}
+.item select{border:0;padding:0;font-size:13px;color:var(--sub);background:var(--card)}
+.x{border:0;background:none;color:var(--sub);padding:4px 8px}
+#dock{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+#dock>div{max-width:560px;margin:auto}
+#teks{width:100%;resize:none}
+#info{margin-bottom:8px;font-size:14px}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(94vw,500px);padding:16px}
+dialog::backdrop{background:#0008}
+.edit{display:grid;grid-template-columns:1fr 100px;gap:6px;margin-bottom:12px}
+.edit select{grid-column:1/-1}
+.full{width:100%;margin-top:6px}
+.warn{color:var(--bad);font-size:14px}
+.tab{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--line);padding:4px;border-radius:12px;margin-top:14px}
+.tab button{border:0;background:none}
+.tab button[aria-pressed=true]{background:var(--card);font-weight:600}
+#delta{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:14px}
+.kolom{display:flex;align-items:flex-end;border-bottom:1px solid var(--line)}
+.kolom button{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border:0;background:none;border-radius:0;padding:0}
+.kolom i{display:block;width:100%;background:var(--muda);border-radius:4px 4px 0 0}
+.kolom .pilih i{background:var(--acc)}
+.bulanan{height:190px;gap:8px;padding-bottom:0;margin-bottom:24px}
+.bulanan button{position:relative;font-size:12px;color:var(--sub)}
+.bulanan i{max-width:36px}
+.bulanan small{position:absolute;bottom:-22px}
+.bulanan .pilih{color:var(--ink);font-weight:700}
+.harian{height:110px;gap:2px;margin-top:8px}
+.harian i{max-width:24px}
+.legenda{display:flex;gap:16px;font-size:13px;color:var(--sub);margin-bottom:10px}
+.legenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+i.kini{background:var(--acc)}i.lalu{background:var(--muda)}
+.kat{margin-bottom:14px}
+.kat i{display:block;height:8px;border-radius:0 4px 4px 0;margin-top:3px;min-width:2px}
+.kat i.lalu{height:5px}
+#gKurva svg{display:block;width:100%;height:auto;margin-top:8px;overflow:visible;touch-action:pan-y}
+#gKurva path{fill:none;stroke-width:2.5;stroke-linecap:round}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <strong>CatatDuit</strong>
+  <button id="bSet">Pengaturan</button>
+</header>
+<div class="row" style="margin-top:12px">
+  <button id="prev" aria-label="Bulan sebelumnya">‹</button>
+  <span id="bulan"></span>
+  <button id="next" aria-label="Bulan berikutnya">›</button>
+</div>
+<div class="total" id="total"></div>
+<div class="sub" id="ringkas"></div>
+<div id="delta"></div>
+<nav class="tab"><button id="tGrafik" aria-pressed="true">Grafik</button><button id="tRiwayat" aria-pressed="false">Riwayat</button></nav>
+<div id="vGrafik">
+<section><h2>Kurva pengeluaran</h2><div class="legenda"><span><i class="kini"></i><span id="kKini"></span></span><span><i class="lalu"></i><span id="kLalu"></span></span></div><div class="sub" id="ketKurva" role="status"></div><div id="gKurva"></div><div class="row sub"><span>Tgl 1</span><span id="tglKurva"></span></div></section>
+<section><h2>Perbandingan 6 bulan</h2><div class="kolom bulanan" id="gBulan"></div></section>
+<section><h2>Per kategori</h2><div class="legenda"><span><i class="kini"></i><span id="lKini"></span></span><span><i class="lalu"></i><span id="lLalu"></span></span></div><div id="kat"></div></section>
+<section><h2>Pengeluaran harian</h2><div class="sub" id="ketHari" role="status"></div><div class="kolom harian" id="gHari"></div><div class="row sub"><span>1</span><span id="tglAkhir"></span></div></section>
+</div>
+<section id="vRiwayat" hidden><div id="list"></div></section>
+</main>
+
+<div id="dock"><div>
+  <div id="info" role="status"></div>
+  <textarea id="teks" rows="2" placeholder="2000 parkir, 3rb pengamen, kopi 5k"></textarea>
+  <div class="row" style="margin-top:8px">
+    <span>
+      <button id="bKamera">📷 Foto</button>
+      <button id="bGaleri">🖼️ Galeri</button>
+    </span>
+    <button class="utama" id="bSimpan">Catat</button>
+  </div>
+  <input type="file" id="kamera" accept="image/*" capture="environment" hidden>
+  <input type="file" id="galeri" accept="image/*" hidden>
+</div></div>
+
+<dialog id="dCek">
+  <h2>Cek hasil foto</h2>
+  <p class="warn" id="selisih"></p>
+  <div id="cekList"></div>
+  <button class="utama full" id="cekOk">Simpan</button>
+  <button class="full" id="cekBatal">Batal</button>
+</dialog>
+
+<dialog id="dMasuk">
+  <h2>Masuk ke CatatDuit</h2>
+  <form id="fMasuk">
+    <input id="email" type="email" class="full" placeholder="Email" autocomplete="username" required>
+    <input id="sandi" type="password" class="full" placeholder="Kata sandi" autocomplete="current-password" required>
+    <p class="warn" id="galatMasuk" role="status"></p>
+    <button class="utama full">Masuk</button>
+  </form>
+</dialog>
+
+<dialog id="dSet">
+  <h2>Pengaturan</h2>
+  <p class="sub" id="statusSync" role="status"></p>
+  <button class="full" id="bKeluar">Keluar dari akun</button>
+  <hr>
+  <button class="full" id="bCsv">Unduh laporan (CSV / Excel)</button>
+  <button class="full" id="bCadang">Cadangkan data</button>
+  <button class="full" id="bPulih">Pulihkan cadangan</button>
+  <input type="file" id="pulih" accept=".json,application/json" hidden>
+  <button class="full" id="setOk">Tutup</button>
+</dialog>
+
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="parser.js"></script>
+<script src="app.js"></script>
+<script src="sinkron.js"></script>
+</body>
+</html>

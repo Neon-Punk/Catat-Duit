@@ -1,0 +1,256 @@
+const $ = id => document.getElementById(id);
+const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
+const ambil = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const taruh = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { info('Gagal menyimpan: penyimpanan penuh atau diblokir.'); return false; } };
+let data = ambil('cd_data', []), belajar = ambil('cd_belajar', {});
+let bulan = tanggalLokal().slice(0, 7);
+const idBaru = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function el(tag, attr = {}, ...anak) {
+  const e = Object.assign(document.createElement(tag), attr);
+  e.append(...anak);
+  return e;
+}
+function pilihKategori(nilai, ubah) {
+  const s = el('select', { ariaLabel: 'Kategori' }, ...Object.keys(KATEGORI).map(k => el('option', { value: k, textContent: k })));
+  s.value = nilai; s.onchange = () => ubah(s.value);
+  return s;
+}
+function info(pesan, urungkan) {
+  $('info').replaceChildren(pesan);
+  if (urungkan) $('info').append(' ', el('button', { textContent: 'Urungkan', onclick: urungkan }));
+}
+const simpan = () => { taruh('cd_data', data); gambar(); if (typeof sinkron === 'function') sinkron(); };
+function hapus(ids) {
+  taruh('cd_hapus', [...ambil('cd_hapus', []), ...ids]);
+  data = data.filter(x => !ids.includes(x.id)); simpan();
+}
+
+function gambar() {
+  const [y, m] = bulan.split('-').map(Number);
+  $('bulan').textContent = new Date(y, m - 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+  const isi = data.filter(d => d.tanggal.startsWith(bulan)).sort((a, b) => b.tanggal.localeCompare(a.tanggal) || b.id.localeCompare(a.id));
+  const total = isi.reduce((s, d) => s + d.jumlah, 0);
+  $('total').textContent = rp(total);
+  const hariIni = isi.filter(d => d.tanggal === tanggalLokal()).reduce((s, d) => s + d.jumlah, 0);
+  $('ringkas').textContent = `${isi.length} transaksi` + (bulan === tanggalLokal().slice(0, 7) ? ` · hari ini ${rp(hariIni)}` : '');
+
+  gambarGrafik(isi, total);
+
+  $('list').replaceChildren(...isi.map(d => el('div', { className: 'item row' },
+    el('div', {},
+      el('div', { textContent: d.ket }),
+      el('div', { className: 'sub' }, new Date(d.tanggal + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ' · ',
+        pilihKategori(d.kategori, k => { d.kategori = k; d.kirim = idBaru(); const kunci = d.ket.toLowerCase(); belajar[kunci] = k; taruh('cd_belajar', belajar); taruh('cd_kamus_antre', { ...ambil('cd_kamus_antre', {}), [kunci]: k }); simpan(); }))),
+    el('div', {}, el('strong', { textContent: rp(d.jumlah) }),
+      el('button', { className: 'x', textContent: '✕', ariaLabel: 'Hapus', onclick: () => { if (confirm(`Hapus "${d.ket}" ${rp(d.jumlah)}?`)) hapus([d.id]); } })))));
+}
+
+function tambah(baru) {
+  const ids = baru.map(x => { x.kirim = idBaru(); return (x.id = idBaru()); });
+  data.push(...baru);
+  bulan = baru[0].tanggal.slice(0, 7);
+  simpan();
+  const ringkas = baru.length > 3 ? `${baru.length} transaksi, ${rp(baru.reduce((s, x) => s + x.jumlah, 0))}` : baru.map(x => `${x.ket} ${rp(x.jumlah)} → ${x.kategori}`).join('; ');
+  info('✓ ' + ringkas, () => { hapus(ids); info('Dibatalkan.'); });
+}
+
+$('bSimpan').onclick = () => {
+  const baru = uraikan($('teks').value, belajar);
+  if (!baru.length) return info('Nominalnya belum ketemu. Contoh: 2000 parkir');
+  baru.forEach(x => delete x.ditebak);
+  $('teks').value = '';
+  tambah(baru);
+};
+$('teks').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('bSimpan').click(); } };
+
+// ---- Foto ----
+async function kecilkan(file) {
+  const img = await createImageBitmap(file);
+  const s = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = el('canvas', { width: img.width * s, height: img.height * s });
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
+async function bacaFoto(file) {
+  info('Membaca foto…');
+  try {
+    const kategori = Object.keys(KATEGORI);
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { bukaMasuk(); return info('Masuk dulu untuk membaca foto.'); }
+    const r = await fetch('/api/baca', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ foto: await kecilkan(file) })
+    });
+    const h = await r.json();
+    if (!r.ok) throw new Error(h.error || r.status);
+    const tgl = /^\d{4}-\d{2}-\d{2}$/.test(h.tanggal) && h.tanggal <= tanggalLokal() ? h.tanggal : tanggalLokal();
+    const item = (h.item || []).map(x => ({ ket: String(x.ket || 'struk'), jumlah: Math.round(+x.jumlah) || 0, kategori: kategori.includes(x.kategori) ? x.kategori : 'Lainnya', tanggal: tgl })).filter(x => x.jumlah > 0);
+    if (!item.length) return info('Tidak ada pengeluaran yang terbaca dari foto itu.');
+    info('');
+    cek(item, +h.total || 0);
+  } catch (e) {
+    info(navigator.onLine ? 'Gagal membaca foto: ' + e.message : 'Sedang offline. Baca foto butuh internet.');
+  }
+}
+function cek(item, total) {
+  const hitung = () => {
+    const s = item.reduce((a, x) => a + x.jumlah, 0);
+    $('selisih').textContent = total && s !== total ? `Perhatian: jumlah item ${rp(s)}, total di struk ${rp(total)}.` : '';
+  };
+  $('cekList').replaceChildren(...item.map(x => el('div', { className: 'edit' },
+    el('input', { value: x.ket, ariaLabel: 'Keterangan', oninput: e => x.ket = e.target.value }),
+    el('input', { type: 'number', value: x.jumlah, ariaLabel: 'Jumlah', oninput: e => { x.jumlah = Math.round(+e.target.value) || 0; hitung(); } }),
+    pilihKategori(x.kategori, k => x.kategori = k))));
+  hitung();
+  $('cekOk').onclick = () => { $('dCek').close(); const ok = item.filter(x => x.jumlah > 0); if (ok.length) tambah(ok); };
+  $('dCek').showModal();
+}
+$('cekBatal').onclick = () => $('dCek').close();
+$('bKamera').onclick = () => $('kamera').click();
+$('bGaleri').onclick = () => $('galeri').click();
+for (const id of ['kamera', 'galeri']) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) bacaFoto(f); };
+
+// ---- Pengaturan, ekspor, cadangan ----
+$('bSet').onclick = () => $('dSet').showModal();
+$('setOk').onclick = () => $('dSet').close();
+function unduh(nama, isi, tipe) {
+  const a = el('a', { href: URL.createObjectURL(new Blob([isi], { type: tipe })), download: nama });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('bCsv').onclick = () => {
+  const q = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+  unduh(`pengeluaran-${bulan}.csv`, '\ufefftanggal;keterangan;kategori;jumlah\n' + data.filter(d => d.tanggal.startsWith(bulan)).map(d => [d.tanggal, q(d.ket), q(d.kategori), d.jumlah].join(';')).join('\n'), 'text/csv');
+};
+$('bCadang').onclick = () => unduh(`cadangan-catatduit-${tanggalLokal()}.json`, JSON.stringify({ data, belajar }), 'application/json');
+$('bPulih').onclick = () => $('pulih').click();
+$('pulih').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    const sah = j.data.filter(d => d && typeof d.id === 'string' && typeof d.ket === 'string' && Number.isFinite(d.jumlah) && /^\d{4}-\d{2}-\d{2}$/.test(d.tanggal) && d.kategori in KATEGORI);
+    const ada = new Set(data.map(d => d.id));
+    const baru = sah.filter(d => !ada.has(d.id));
+    data.push(...baru.map(d => ({ ...d, jumlah: Math.round(d.jumlah), kirim: idBaru() }))); Object.assign(belajar, j.belajar); taruh('cd_belajar', belajar); taruh('cd_kamus_antre', { ...ambil('cd_kamus_antre', {}), ...j.belajar }); simpan();
+    $('dSet').close(); info(`${baru.length} catatan dipulihkan.`);
+  } catch { $('dSet').close(); info('File cadangan tidak valid.'); }
+};
+$('prev').onclick = () => geser(-1);
+$('next').onclick = () => geser(1);
+function geser(n) { const [y, m] = bulan.split('-').map(Number); bulan = tanggalLokal(new Date(y, m - 1 + n, 1)).slice(0, 7); gambar(); }
+
+const IKON = { 'Makan & Minum':'🍜', 'Transportasi':'🛵', 'Belanja':'🛍️', 'Rumah Tangga':'🏠', 'Tagihan':'🧾', 'Kesehatan':'💊', 'Pendidikan':'📚', 'Hiburan':'🎮', 'Sosial & Sedekah':'🤝', 'Lainnya':'📦' };
+const jumlahkan = a => a.reduce((s, d) => s + d.jumlah, 0);
+const singkat = n => n >= 1e6 ? (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + 'jt' : n >= 1e3 ? (n / 1e3).toLocaleString('id-ID', { maximumFractionDigits: n < 1e4 ? 1 : 0 }) + 'rb' : String(n);
+const bulanKe = (b, n) => { const [y, m] = b.split('-').map(Number); return tanggalLokal(new Date(y, m - 1 + n, 1)).slice(0, 7); };
+const namaBulan = (b, gaya = 'short') => new Date(b + '-01T00:00').toLocaleDateString('id-ID', { month: gaya });
+const perKategori = a => a.reduce((o, d) => (o[d.kategori] = (o[d.kategori] || 0) + d.jumlah, o), {});
+
+function gambarGrafik(isi, total) {
+  // Bulan berjalan dibandingkan dengan rentang tanggal yang sama di bulan lalu
+  const berjalan = bulan === tanggalLokal().slice(0, 7);
+  const batas = berjalan ? +tanggalLokal().slice(8) : 31;
+  const lalu = bulanKe(bulan, -1);
+  const isiLalu = data.filter(d => d.tanggal.startsWith(lalu) && +d.tanggal.slice(8) <= batas);
+  const totalLalu = jumlahkan(isiLalu);
+  const rentang = berjalan ? ` (tgl 1–${batas})` : '';
+  const beda = total - totalLalu;
+  $('delta').textContent = !totalLalu ? `Belum ada data ${namaBulan(lalu, 'long')} untuk dibandingkan`
+    : beda === 0 ? `Sama dengan ${namaBulan(lalu, 'long')}${rentang}`
+    : `${beda > 0 ? '▲ Lebih boros' : '▼ Lebih hemat'} ${rp(Math.abs(beda))} (${Math.round(Math.abs(beda) / totalLalu * 100)}%) dari ${namaBulan(lalu, 'long')}${rentang}`;
+
+  // 6 bulan, berakhir di bulan terbaru yang relevan
+  const kini = tanggalLokal().slice(0, 7);
+  const akhir = bulanKe(bulan, 5) < kini ? bulanKe(bulan, 2) : kini > bulan ? kini : bulan;
+  const enam = [-5, -4, -3, -2, -1, 0].map(n => bulanKe(akhir, n));
+  const nilai = enam.map(b => jumlahkan(data.filter(d => d.tanggal.startsWith(b))));
+  const maks = Math.max(...nilai, 1);
+  $('gBulan').replaceChildren(...enam.map((b, i) => {
+    const batang = el('i'); batang.style.height = (nilai[i] / maks * 85) + '%';
+    return el('button', { className: b === bulan ? 'pilih' : '', ariaLabel: `${namaBulan(b, 'long')} ${rp(nilai[i])}`, title: rp(nilai[i]), onclick: () => { bulan = b; gambar(); } },
+      el('span', { textContent: nilai[i] ? singkat(nilai[i]) : '–' }), batang, el('small', { textContent: namaBulan(b) }));
+  }));
+
+  gambarKurva(isi, lalu, berjalan ? batas : null);
+
+  const a = perKategori(isi), z = perKategori(isiLalu);
+  const semua = Object.keys({ ...z, ...a }).sort((x, y) => (a[y] || 0) - (a[x] || 0) || z[y] - z[x]);
+  const puncak = Math.max(...Object.values(a), ...Object.values(z), 1);
+  $('lKini').textContent = namaBulan(bulan, 'long');
+  $('lLalu').textContent = namaBulan(lalu, 'long') + rentang;
+  $('kat').replaceChildren(...semua.map(k => {
+    const v = a[k] || 0, w = z[k] || 0;
+    const garis = (n, c) => { const i = el('i', { className: c, title: rp(n) }); i.style.width = (n / puncak * 100) + '%'; if (!n) i.style.visibility = 'hidden'; return i; };
+    return el('div', { className: 'kat' },
+      el('div', { className: 'row' }, el('span', { textContent: `${IKON[k]} ${k}` }), el('strong', { textContent: rp(v) })),
+      garis(v, 'kini'), garis(w, 'lalu'),
+      el('div', { className: 'sub', textContent: (total ? `${Math.round(v / total * 100)}% dari total` : '') + (totalLalu ? ` · ${v === w ? 'tetap' : (v > w ? '▲ naik ' : '▼ turun ') + rp(Math.abs(v - w))}` : '') }));
+  }));
+  if (!semua.length) $('kat').textContent = 'Belum ada catatan. Ketik di bawah, misalnya: 2000 buat parkir';
+
+  const [y, m] = bulan.split('-').map(Number);
+  const hari = Array.from({ length: new Date(y, m, 0).getDate() }, () => 0);
+  isi.forEach(d => hari[+d.tanggal.slice(8) - 1] += d.jumlah);
+  const tinggi = Math.max(...hari, 1), boros = hari.indexOf(Math.max(...hari));
+  const ket = i => `${i + 1} ${namaBulan(bulan, 'long')}: ${rp(hari[i])}`;
+  $('ketHari').textContent = total ? `Paling boros ${ket(boros)}. Ketuk batang untuk detail.` : 'Belum ada pengeluaran.';
+  $('tglAkhir').textContent = hari.length;
+  $('gHari').replaceChildren(...hari.map((v, i) => {
+    const batang = el('i'); batang.style.height = (v / tinggi * 100) + '%';
+    const t = el('button', { className: total && i === boros ? 'pilih' : '', ariaLabel: ket(i), title: ket(i) }, batang);
+    t.onclick = () => { $('ketHari').textContent = ket(i); [...$('gHari').children].forEach(c => c.classList.toggle('pilih', c === t)); };
+    return t;
+  }));
+}
+// Kurva akumulasi: total berjalan dari tanggal 1
+function gambarKurva(isi, lalu, hariIni) {
+  const jumlahHari = b => { const [y, m] = b.split('-').map(Number); return new Date(y, m, 0).getDate(); };
+  const akumulasi = (daftar, n) => { let s = 0; return Array.from({ length: n }, (_, i) => s += jumlahkan(daftar.filter(d => +d.tanggal.slice(8) === i + 1))); };
+  const isiLalu = data.filter(d => d.tanggal.startsWith(lalu));
+  const a = akumulasi(isi, hariIni || jumlahHari(bulan));
+  const z = isiLalu.length ? akumulasi(isiLalu, jumlahHari(lalu)) : [];
+  const n = Math.max(jumlahHari(bulan), z.length), maks = Math.max(...a, ...z, 1);
+  const W = 320, H = 150;
+  const x = i => i / (n - 1) * W, y = v => H - v / maks * (H - 8);
+  // titik kontrol mendatar: kurva halus tanpa melewati nilai aslinya
+  const jalur = d => d.map((v, i) => i ? `C${(x(i - 1) + x(i)) / 2} ${y(d[i - 1])} ${(x(i - 1) + x(i)) / 2} ${y(v)} ${x(i)} ${y(v)}` : `M0 ${y(v)}`).join('');
+  const svgEl = (tag, attr) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attr) e.setAttribute(k, attr[k]); return e; };
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Total berjalan ${rp(a.at(-1))}` });
+  const grad = svgEl('linearGradient', { id: 'isi', x1: 0, y1: 0, x2: 0, y2: 1 });
+  grad.append(svgEl('stop', { offset: 0, style: 'stop-color:var(--acc);stop-opacity:.3' }), svgEl('stop', { offset: 1, style: 'stop-color:var(--acc);stop-opacity:0' }));
+  svg.append(grad);
+  for (const f of [0, .5, 1]) svg.append(svgEl('line', { x1: 0, x2: W, y1: y(maks * f), y2: y(maks * f), style: 'stroke:var(--line)' }));
+  if (z.length) svg.append(svgEl('path', { d: jalur(z), style: 'stroke:var(--muda)' }));
+  svg.append(svgEl('path', { d: jalur(a) + `L${x(a.length - 1)} ${H}L0 ${H}Z`, style: 'fill:url(#isi);stroke:none' }));
+  svg.append(svgEl('path', { d: jalur(a), style: 'stroke:var(--acc)' }));
+  const garis = svgEl('line', { y1: 0, y2: H, style: 'stroke:var(--sub);stroke-dasharray:3 3;visibility:hidden' });
+  const titik = svgEl('circle', { r: 4.5, style: 'fill:var(--acc);stroke:var(--card);stroke-width:2' });
+  svg.append(garis, titik);
+  const tunjuk = i => {
+    const k = Math.min(i, a.length - 1);
+    titik.setAttribute('cx', x(k)); titik.setAttribute('cy', y(a[k]));
+    $('ketKurva').textContent = `Tgl ${i + 1}: ` + (i < a.length ? rp(a[i]) : 'belum berjalan') + (i < z.length ? ` · bulan lalu ${rp(z[i])}` : '');
+    titik.style.visibility = i < a.length ? 'visible' : 'hidden';
+  };
+  tunjuk(a.length - 1);
+  svg.onpointerdown = svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect();
+    const i = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left) / r.width * (n - 1))));
+    garis.setAttribute('x1', x(i)); garis.setAttribute('x2', x(i)); garis.style.visibility = 'visible'; tunjuk(i);
+  };
+  $('gKurva').replaceChildren(svg);
+  $('kKini').textContent = namaBulan(bulan, 'long');
+  $('kLalu').textContent = namaBulan(lalu, 'long') + (z.length ? '' : ' (belum ada data)');
+  $('tglKurva').textContent = `Tgl ${n}`;
+}
+for (const id of ['tGrafik', 'tRiwayat']) $(id).onclick = () => {
+  const g = id === 'tGrafik';
+  $('vGrafik').hidden = !g; $('vRiwayat').hidden = g;
+  $('tGrafik').setAttribute('aria-pressed', g); $('tRiwayat').setAttribute('aria-pressed', !g);
+};
+
+gambar();
+if (navigator.storage?.persist) navigator.storage.persist();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
