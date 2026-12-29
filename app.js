@@ -178,31 +178,45 @@ function gambarDonat(keluar, saldo) {
   const dasar = keluar + sisa;
   if (!dasar) return wadah.replaceChildren(el('div', { className: 'sub', textContent: 'Belum ada catatan untuk ditampilkan.' }));
   const persen = n => { const p = n / dasar * 100; return (p > 0 && p < 1 ? '<1' : Math.round(p)) + '%'; };
-  // lima kategori terbesar punya warna sendiri, sisanya digabung supaya donat tetap terbaca
-  const irisan = per.slice(0, 5).map(([, v], i) => [`--k${i + 1}`, v]);
-  const lain = per.slice(5).reduce((s, [, v]) => s + v, 0);
-  if (lain) irisan.push(['--k6', lain]);
-  if (sisa) irisan.push(['--acc', sisa]);
+  // irisan sendiri untuk kategori 7% ke atas (maks. 5); sisanya digabung supaya label tidak bertumpuk
+  const besar = per.filter(([, v]) => v / dasar >= .07).slice(0, 5);
+  const kecil = per.filter(p => !besar.includes(p));
+  const warnaKategori = Object.fromEntries([...besar.map(([k], i) => [k, `--k${i + 1}`]), ...kecil.map(([k]) => [k, '--k6'])]);
+  const pendek = { 'Makan & Minum': 'Makan', 'Rumah Tangga': 'Rumah', 'Sosial & Sedekah': 'Sosial', 'Transportasi': 'Transport' };
+  const label = k => `${IKON[k]} ${pendek[k] || k}`;
+  const irisan = besar.map(([k, v]) => [warnaKategori[k], v, label(k)]);
+  if (kecil.length) irisan.push(['--k6', kecil.reduce((t, [, v]) => t + v, 0), kecil.length === 1 ? label(kecil[0][0]) : '📦 Lain-lain']);
+  if (sisa) irisan.push(['--acc', sisa, '💰 Saldo']);
   const svgEl = (tag, attr, teks) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attr) e.setAttribute(k, attr[k]); if (teks) e.textContent = teks; return e; };
-  const svg = svgEl('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': `Pengeluaran ${rp(keluar)}, sisa saldo ${rp(sisa)}` });
+  const cx = 179, cy = 135, r = 56, luar = r + 16;
+  const svg = svgEl('svg', { viewBox: '0 0 358 270', role: 'img', 'aria-label': `Pengeluaran ${rp(keluar)}, sisa saldo ${rp(sisa)}. ` + irisan.map(([, v, n]) => `${n} ${persen(v)}`).join(', ') });
   let mulai = 0;
-  for (const [warna, v] of irisan) {
-    const panjang = v / dasar * 100;
-    svg.append(svgEl('circle', { cx: 60, cy: 60, r: 45, pathLength: 100, transform: 'rotate(-90 60 60)', style: `stroke:var(${warna})`, 'stroke-dasharray': `${Math.max(.3, panjang - (irisan.length > 1 ? .8 : 0))} 100`, 'stroke-dashoffset': -mulai }));
-    mulai += panjang;
-  }
-  // angka di dalam cincin hanya untuk irisan yang cukup lebar; digambar setelah semua busur
-  mulai = 0;
-  for (const [, v] of irisan) {
+  const titik = irisan.map(([warna, v, nama]) => {
     const panjang = v / dasar * 100, sudut = (mulai + panjang / 2) / 100 * 2 * Math.PI - Math.PI / 2;
+    svg.append(svgEl('circle', { cx, cy, r, pathLength: 100, transform: `rotate(-90 ${cx} ${cy})`, style: `stroke:var(${warna})`, 'stroke-dasharray': `${Math.max(.3, panjang - (irisan.length > 1 ? .8 : 0))} 100`, 'stroke-dashoffset': -mulai }));
     mulai += panjang;
-    if (panjang >= 7) svg.append(svgEl('text', { class: 'pct', x: 60 + 45 * Math.cos(sudut), y: 60 + 45 * Math.sin(sudut) + 2.8 }, persen(v)));
+    const cos = Math.cos(sudut), sin = Math.sin(sudut);
+    return { v, nama, panjang, cos, sin, y: cy + (luar + 18) * sin };
+  });
+  // jarak antar label di sisi yang sama minimal 20, dan tetap di dalam bingkai
+  for (const kanan of [true, false]) {
+    const sisi = titik.filter(t => t.cos >= 0 === kanan).sort((a, b) => a.y - b.y);
+    sisi.forEach((t, i) => { if (i) t.y = Math.max(t.y, sisi[i - 1].y + 20); });
+    let batas = 260;
+    for (let i = sisi.length - 1; i >= 0; i--) { sisi[i].y = Math.min(sisi[i].y, batas); batas = sisi[i].y - 20; }
+  }
+  for (const t of titik) {
+    const kanan = t.cos >= 0, ex = cx + (kanan ? 1 : -1) * (luar + 12);
+    svg.append(svgEl('polyline', { class: 'garis', points: `${cx + luar * t.cos},${cy + luar * t.sin} ${cx + (luar + 9) * t.cos},${t.y} ${ex},${t.y}` }),
+      // persentase ikut di label hanya kalau irisannya terlalu sempit untuk angka di cincin
+      svgEl('text', { class: 'label', x: ex + (kanan ? 3 : -3), y: t.y + 4, style: `text-anchor:${kanan ? 'start' : 'end'}` }, t.nama + (t.panjang < 7 ? ` ${persen(t.v)}` : '')));
+    if (t.panjang >= 7) svg.append(svgEl('text', { class: 'pct', x: cx + r * t.cos, y: cy + r * t.sin + 4 }, persen(t.v)));
   }
   const minus = adaMasuk && saldo < 0;
-  svg.append(svgEl('text', { x: 60, y: 62, style: 'font-size:22px;font-weight:700' }, !adaMasuk ? singkat(keluar) : minus ? 'Minus' : persen(sisa)),
-    svgEl('text', { x: 60, y: 78, style: 'font-size:10px' }, !adaMasuk ? 'terpakai' : minus ? 'melebihi' : 'sisa saldo'));
+  svg.append(svgEl('text', { x: cx, y: cy + 3, style: 'font-size:20px;font-weight:700' }, !adaMasuk ? singkat(keluar) : minus ? 'Minus' : persen(sisa)),
+    svgEl('text', { x: cx, y: cy + 18, style: 'font-size:9px' }, !adaMasuk ? 'terpakai' : minus ? 'melebihi' : 'sisa saldo'));
   const baris = (warna, nama, v) => { const i = el('i'); i.style.background = `var(${warna})`; return el('div', { className: 'baris' }, i, el('span', {}, nama, el('br'), el('strong', { textContent: rp(v) })), el('b', { textContent: persen(v) })); };
-  const ket = el('div', { className: 'ket' }, ...per.map(([k, v], i) => baris(`--k${Math.min(i + 1, 6)}`, `${IKON[k]} ${k}`, v)));
+  const ket = el('div', { className: 'ket' }, ...per.map(([k, v]) => baris(warnaKategori[k], `${IKON[k]} ${k}`, v)));
   if (adaMasuk) ket.append(baris('--acc', '💰 Sisa saldo', sisa));
   const catatan = !adaMasuk ? 'Persentase dihitung dari total pengeluaran. Catat pemasukan atau saldo awal untuk melihat persentase saldo.'
     : minus ? `Pengeluaran melebihi uang tercatat sebesar ${rp(-saldo)}. Persentase dihitung dari total pengeluaran.`
