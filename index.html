@@ -105,13 +105,15 @@ i.pakai{background:var(--pakai)}
 .donat .ket .baris i{flex:none;margin:0}
 .donat .ket .baris span{flex:1}
 .donat .ket .baris b{min-width:44px;text-align:right}
+.judul{display:flex;align-items:center;gap:4px}
+#bSet{border:0;background:none;padding:4px 8px;font-size:20px}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <strong>CatatDuit</strong>
-  <button id="bSet">Pengaturan</button>
+  <div class="judul"><strong>CatatDuit</strong><button id="bSet" aria-label="Pengaturan" title="Pengaturan">⚙️</button></div>
+  <button id="bUnduh">⬇️ Unduh &amp; Backup</button>
 </header>
 <div class="row" style="margin-top:12px">
   <button id="prev" aria-label="Bulan sebelumnya">‹</button>
@@ -211,6 +213,15 @@ i.pakai{background:var(--pakai)}
   </form>
 </dialog>
 
+<dialog id="dUnduh">
+  <h2>Unduh &amp; Backup</h2>
+  <button class="full" id="bCsv">Unduh laporan (CSV / Excel)</button>
+  <button class="full" id="bCadang">Cadangkan data</button>
+  <button class="full" id="bPulih">Pulihkan cadangan</button>
+  <input type="file" id="pulih" accept=".json,application/json" hidden>
+  <button class="full" id="unduhTutup">Tutup</button>
+</dialog>
+
 <dialog id="dSet">
   <h2>Pengaturan</h2>
   <p class="sub" id="statusSync" role="status"></p>
@@ -225,11 +236,6 @@ i.pakai{background:var(--pakai)}
   </form>
   <hr>
   <button class="full" id="bKeluar">Keluar dari akun</button>
-  <hr>
-  <button class="full" id="bCsv">Unduh laporan (CSV / Excel)</button>
-  <button class="full" id="bCadang">Cadangkan data</button>
-  <button class="full" id="bPulih">Pulihkan cadangan</button>
-  <input type="file" id="pulih" accept=".json,application/json" hidden>
   <button class="full" id="setOk">Tutup</button>
 </dialog>
 

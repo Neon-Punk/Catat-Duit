@@ -134,6 +134,8 @@ for (const id of ['kamera', 'galeri']) $(id).onchange = e => { const f = e.targe
 // ---- Pengaturan, ekspor, cadangan ----
 $('bSet').onclick = () => $('dSet').showModal();
 $('setOk').onclick = () => $('dSet').close();
+$('bUnduh').onclick = () => $('dUnduh').showModal();
+$('unduhTutup').onclick = () => $('dUnduh').close();
 function unduh(nama, isi, tipe) {
   const a = el('a', { href: URL.createObjectURL(new Blob([isi], { type: tipe })), download: nama });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -153,8 +155,8 @@ $('pulih').onchange = async e => {
     const ada = new Set(data.map(d => d.id));
     const baru = sah.filter(d => !ada.has(d.id));
     data.push(...baru.map(d => ({ ...d, jumlah: Math.round(d.jumlah), kirim: idBaru() }))); Object.assign(belajar, j.belajar); taruh('cd_belajar', belajar); taruh('cd_kamus_antre', { ...ambil('cd_kamus_antre', {}), ...j.belajar }); simpan();
-    $('dSet').close(); info(`${baru.length} catatan dipulihkan.`);
-  } catch { $('dSet').close(); info('File cadangan tidak valid.'); }
+    $('dUnduh').close(); info(`${baru.length} catatan dipulihkan.`);
+  } catch { $('dUnduh').close(); info('File cadangan tidak valid.'); }
 };
 $('prev').onclick = () => geser(-1);
 $('next').onclick = () => geser(1);
