@@ -47,8 +47,7 @@ function gambar() {
   $('list').replaceChildren(...isi.map(d => el('div', { className: 'item row' },
     el('div', {},
       el('div', { textContent: d.ket }),
-      el('div', { className: 'sub' }, new Date(d.tanggal + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ' · ',
-        pilihKategori(d.kategori, k => { d.kategori = k; d.kirim = idBaru(); const kunci = d.ket.toLowerCase(); belajar[kunci] = k; taruh('cd_belajar', belajar); taruh('cd_kamus_antre', { ...ambil('cd_kamus_antre', {}), [kunci]: k }); simpan(); }))),
+      el('div', { className: 'sub', textContent: new Date(d.tanggal + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ' · ' + d.kategori })),
     el('div', {}, el('strong', { className: masuk(d) ? 'plus' : '', textContent: (masuk(d) ? '+' : '') + rp(d.jumlah) }),
       el('button', { className: 'x', textContent: '✎', ariaLabel: 'Ubah', onclick: () => ubah(d) }),
       el('button', { className: 'x', textContent: '✕', ariaLabel: 'Hapus', onclick: () => { if (confirm(`Hapus "${d.ket}" ${rp(d.jumlah)}?`)) hapus([d.id]); } })))));
