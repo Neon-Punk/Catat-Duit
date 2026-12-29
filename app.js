@@ -49,8 +49,7 @@ function gambar() {
       el('div', { textContent: d.ket }),
       el('div', { className: 'sub', textContent: new Date(d.tanggal + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ' · ' + d.kategori })),
     el('div', {}, el('strong', { className: masuk(d) ? 'plus' : '', textContent: (masuk(d) ? '+' : '') + rp(d.jumlah) }),
-      el('button', { className: 'x', textContent: '✎', ariaLabel: 'Ubah', onclick: () => ubah(d) }),
-      el('button', { className: 'x', textContent: '✕', ariaLabel: 'Hapus', onclick: () => { if (confirm(`Hapus "${d.ket}" ${rp(d.jumlah)}?`)) hapus([d.id]); } })))));
+      el('button', { className: 'x', textContent: '✎', ariaLabel: 'Ubah', onclick: () => ubah(d) })))));
 }
 
 function tambah(baru) {
@@ -290,6 +289,12 @@ function ubah(d) {
   $('dEdit').showModal();
 }
 $('eBatal').onclick = () => $('dEdit').close();
+$('eHapus').onclick = () => {
+  const d = data.find(x => x.id === idUbah);
+  if (d && !confirm(`Hapus "${d.ket}" ${rp(d.jumlah)}?`)) return;
+  $('dEdit').close();
+  if (d) { hapus([d.id]); info('Catatan dihapus.'); }
+};
 $('fEdit').onsubmit = e => {
   e.preventDefault();
   // dicari ulang lewat id, karena daftar bisa diganti oleh sinkronisasi saat dialog terbuka
