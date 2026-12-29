@@ -48,10 +48,12 @@ function gambar() {
 
   gambarGrafik(keluar, total);
 
-  $('list').replaceChildren(...isi.map(d => el('div', { className: 'item row' },
+  gambarAnggaran(keluar);
+  const tampil = saring(isi);
+  $('list').replaceChildren(...tampil.map(d => el('div', { className: 'item row' },
     el('div', {},
       el('div', { textContent: d.ket }),
-      el('div', { className: 'sub', textContent: new Date(d.tanggal + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ' · ' + d.kategori + (d.oleh ? ' · ' + d.oleh : '') })),
+      el('div', { className: 'sub', textContent: new Date(d.tanggal + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', ...($('fRentang').value === 'semua' && { year: 'numeric' }) }) + ' · ' + d.kategori + (d.oleh ? ' · ' + d.oleh : '') })),
     el('div', {}, el('strong', { className: masuk(d) ? 'plus' : '', textContent: (masuk(d) ? '+' : '') + rp(d.jumlah) }),
       el('button', { className: 'x', textContent: '✎', ariaLabel: 'Ubah', onclick: () => ubah(d) })))));
 }
@@ -62,7 +64,7 @@ function tambah(baru) {
   bulan = baru[0].tanggal.slice(0, 7);
   simpan();
   const ringkas = baru.length > 3 ? `${baru.length} transaksi dicatat` + [['keluar', baru.filter(x => !masuk(x))], ['masuk', baru.filter(masuk)]].filter(([, a]) => a.length).map(([n, a]) => `, ${n} ${rp(jumlahkan(a))}`).join('') : baru.map(x => `${x.ket} ${rp(x.jumlah)} → ${x.kategori}`).join('; ');
-  info('✓ ' + ringkas, () => { hapus(ids); info('Dibatalkan.'); });
+  info('✓ ' + ringkas + peringatan(baru), () => { hapus(ids); info('Dibatalkan.'); });
 }
 
 $('bSimpan').onclick = () => {
@@ -167,26 +169,130 @@ const bulanKe = (b, n) => { const [y, m] = b.split('-').map(Number); return tang
 const namaBulan = (b, gaya = 'short') => new Date(b + '-01T00:00').toLocaleDateString('id-ID', { month: gaya });
 const perKategori = a => a.reduce((o, d) => (o[d.kategori] = (o[d.kategori] || 0) + d.jumlah, o), {});
 
-// Donat: dari uang yang tersedia, berapa terpakai bulan ini dan berapa masih tersisa
+// Donat: porsi tiap kategori dan saldo dari uang yang tersedia
 function gambarDonat(keluar, saldo) {
-  const wadah = $('gDonat'), tersedia = keluar + saldo;
-  if (!data.some(masuk)) return wadah.replaceChildren(el('div', { className: 'sub', textContent: 'Catat pemasukan atau saldo awal dulu, misalnya: saldo awal 750rb' }));
-  const persen = tersedia > 0 ? keluar / tersedia * 100 : 100;
-  const bagian = Math.min(100, persen);
+  const wadah = $('gDonat');
+  const per = Object.entries(perKategori(pengeluaran().filter(d => d.tanggal.startsWith(bulan)))).sort((a, b) => b[1] - a[1]);
+  const adaMasuk = data.some(masuk);
+  const sisa = adaMasuk ? Math.max(0, saldo) : 0;
+  const dasar = keluar + sisa;
+  if (!dasar) return wadah.replaceChildren(el('div', { className: 'sub', textContent: 'Belum ada catatan untuk ditampilkan.' }));
+  const persen = n => { const p = n / dasar * 100; return (p > 0 && p < 1 ? '<1' : Math.round(p)) + '%'; };
+  // lima kategori terbesar punya warna sendiri, sisanya digabung supaya donat tetap terbaca
+  const irisan = per.slice(0, 5).map(([, v], i) => [`--k${i + 1}`, v]);
+  const lain = per.slice(5).reduce((s, [, v]) => s + v, 0);
+  if (lain) irisan.push(['--k6', lain]);
+  if (sisa) irisan.push(['--acc', sisa]);
   const svgEl = (tag, attr, teks) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attr) e.setAttribute(k, attr[k]); if (teks) e.textContent = teks; return e; };
-  const label = tersedia > 0 && saldo >= 0 ? Math.round(persen) + '%' : 'Minus';
-  const svg = svgEl('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': `Terpakai ${rp(keluar)}, saldo ${saldo < 0 ? 'minus ' : ''}${rp(Math.abs(saldo))}` });
-  // pathLength 100 supaya panjang busur = persen; celah kecil memisahkan dua warna
-  const celah = bagian > 1 && bagian < 99 ? 1 : 0;
-  const busur = (warna, panjang, mulai) => svgEl('circle', { cx: 60, cy: 60, r: 50, pathLength: 100, transform: 'rotate(-90 60 60)', style: `stroke:var(${warna})`, 'stroke-dasharray': `${Math.max(0, panjang - celah)} 100`, 'stroke-dashoffset': -mulai });
-  if (bagian < 100) svg.append(busur('--acc', 100 - bagian, bagian));
-  if (bagian > 0) svg.append(busur(saldo < 0 ? '--bad' : '--pakai', bagian, 0));
-  svg.append(svgEl('text', { x: 60, y: 62, style: 'font-size:22px;font-weight:700' }, label), svgEl('text', { x: 60, y: 78, style: 'font-size:10px' }, saldo < 0 ? 'melebihi' : 'terpakai'));
-  const baris = (kelas, nama, nilai) => el('div', {}, el('i', { className: kelas }), nama, el('br'), el('strong', { textContent: nilai }));
-  wadah.replaceChildren(svg, el('div', { className: 'ket' },
-    baris('pakai', 'Pengeluaran bulan ini', rp(keluar)),
-    baris('kini', saldo < 0 ? 'Saldo (kurang)' : 'Saldo tersisa', (saldo < 0 ? '−' : '') + rp(Math.abs(saldo)))));
+  const svg = svgEl('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': `Pengeluaran ${rp(keluar)}, sisa saldo ${rp(sisa)}` });
+  let mulai = 0;
+  for (const [warna, v] of irisan) {
+    const panjang = v / dasar * 100;
+    svg.append(svgEl('circle', { cx: 60, cy: 60, r: 45, pathLength: 100, transform: 'rotate(-90 60 60)', style: `stroke:var(${warna})`, 'stroke-dasharray': `${Math.max(.3, panjang - (irisan.length > 1 ? .8 : 0))} 100`, 'stroke-dashoffset': -mulai }));
+    mulai += panjang;
+  }
+  // angka di dalam cincin hanya untuk irisan yang cukup lebar; digambar setelah semua busur
+  mulai = 0;
+  for (const [, v] of irisan) {
+    const panjang = v / dasar * 100, sudut = (mulai + panjang / 2) / 100 * 2 * Math.PI - Math.PI / 2;
+    mulai += panjang;
+    if (panjang >= 7) svg.append(svgEl('text', { class: 'pct', x: 60 + 45 * Math.cos(sudut), y: 60 + 45 * Math.sin(sudut) + 2.8 }, persen(v)));
+  }
+  const minus = adaMasuk && saldo < 0;
+  svg.append(svgEl('text', { x: 60, y: 62, style: 'font-size:22px;font-weight:700' }, !adaMasuk ? singkat(keluar) : minus ? 'Minus' : persen(sisa)),
+    svgEl('text', { x: 60, y: 78, style: 'font-size:10px' }, !adaMasuk ? 'terpakai' : minus ? 'melebihi' : 'sisa saldo'));
+  const baris = (warna, nama, v) => { const i = el('i'); i.style.background = `var(${warna})`; return el('div', { className: 'baris' }, i, el('span', {}, nama, el('br'), el('strong', { textContent: rp(v) })), el('b', { textContent: persen(v) })); };
+  const ket = el('div', { className: 'ket' }, ...per.map(([k, v], i) => baris(`--k${Math.min(i + 1, 6)}`, `${IKON[k]} ${k}`, v)));
+  if (adaMasuk) ket.append(baris('--acc', '💰 Sisa saldo', sisa));
+  const catatan = !adaMasuk ? 'Persentase dihitung dari total pengeluaran. Catat pemasukan atau saldo awal untuk melihat persentase saldo.'
+    : minus ? `Pengeluaran melebihi uang tercatat sebesar ${rp(-saldo)}. Persentase dihitung dari total pengeluaran.`
+    : `Terpakai ${persen(keluar)} · sisa saldo ${rp(sisa)} (${persen(sisa)}) dari ${rp(dasar)}.`;
+  const rincian = el('details', { open: ambil('cd_rincian', false) }, el('summary', { textContent: 'Rincian persentase' }), ket);
+  rincian.ontoggle = () => taruh('cd_rincian', rincian.open);
+  wadah.replaceChildren(svg, el('div', { className: 'sub', textContent: catatan }), rincian);
 }
+
+// ---- Batas anggaran ----
+// Disimpan di tabel kamus (kunci berawalan __anggaran:) supaya ikut tersinkron tanpa ubah database
+const AG = '__anggaran:';
+const anggaranAktif = () => belajar[AG + 'aktif'] === '1';
+const batasKategori = k => +belajar[AG + k] || 0;
+const kategoriKeluar = () => Object.keys(KATEGORI).filter(k => k !== 'Pemasukan');
+function simpanSetelan(isi) {
+  Object.assign(belajar, isi); taruh('cd_belajar', belajar);
+  taruh('cd_kamus_antre', { ...ambil('cd_kamus_antre', {}), ...isi });
+  simpan();
+}
+function gambarAnggaran(keluar) {
+  const aktif = anggaranAktif();
+  $('agAktif').checked = aktif; $('agStatus').textContent = aktif ? 'Aktif' : 'Nonaktif'; $('agIsi').hidden = !aktif;
+  const per = perKategori(keluar);
+  const daftar = kategoriKeluar().filter(batasKategori).sort((a, b) => (per[b] || 0) / batasKategori(b) - (per[a] || 0) / batasKategori(a));
+  $('agDaftar').replaceChildren(...daftar.map(k => {
+    const v = per[k] || 0, b = batasKategori(k), p = v / b * 100;
+    const i = el('i'); i.style.width = Math.min(100, p) + '%';
+    return el('div', { className: 'ag' + (v > b ? ' lewat' : p >= 80 ? ' hampir' : '') },
+      el('div', { className: 'row' }, el('span', { textContent: `${IKON[k]} ${k}` }), el('strong', { textContent: Math.round(p) + '%' })),
+      el('div', { className: 'alur' }, i),
+      el('div', { className: 'sub', textContent: `${rp(v)} dari ${rp(b)} · ` + (v > b ? `⛔ lewat ${rp(v - b)}` : (p >= 80 ? '⚠ hampir habis, ' : '') + `sisa ${rp(b - v)}`) }));
+  }));
+  if (!daftar.length) $('agDaftar').replaceChildren(el('p', { className: 'sub', textContent: 'Belum ada batas. Tekan "Atur batas".' }));
+}
+function peringatan(baru) {
+  if (!anggaranAktif()) return '';
+  const kena = [...new Set(baru.filter(x => !masuk(x)).map(x => x.kategori + '|' + x.tanggal.slice(0, 7)))].map(kunci => {
+    const [k, b] = kunci.split('|'), batas = batasKategori(k);
+    const v = jumlahkan(data.filter(d => d.kategori === k && d.tanggal.startsWith(b)));
+    return !batas || v < batas * .8 ? '' : v > batas ? `⛔ ${k} lewat ${rp(v - batas)}` : `⚠ ${k} tinggal ${rp(batas - v)}`;
+  }).filter(Boolean);
+  return kena.length ? ' — ' + kena.join(', ') : '';
+}
+$('agAktif').onchange = e => simpanSetelan({ [AG + 'aktif']: e.target.checked ? '1' : '0' });
+$('agAtur').onclick = () => {
+  $('agGalat').textContent = '';
+  $('agForm').replaceChildren(...kategoriKeluar().map(k => {
+    const input = el('input', { inputMode: 'text', placeholder: 'tanpa batas', value: batasKategori(k) ? batasKategori(k).toLocaleString('id-ID') : '' });
+    input.dataset.k = k;
+    return el('label', { className: 'agBaris' }, `${IKON[k]} ${k}`, input);
+  }));
+  $('dAnggaran').showModal();
+};
+$('agBatal').onclick = () => $('dAnggaran').close();
+$('fAnggaran').onsubmit = e => {
+  e.preventDefault();
+  const isi = {};
+  for (const input of $('agForm').querySelectorAll('input')) {
+    const teks = input.value.trim().toLowerCase();
+    // hanya satu nominal utuh; "lima ratus" atau "500 rb x" ditolak
+    if (teks && !/^(rp\.?\s*)?(\d{1,3}(\.\d{3})+|\d+([.,]\d+)?)\s*(ribu|rb|k|juta|jt)?$/.test(teks)) return $('agGalat').textContent = `Nominal ${input.dataset.k} tidak terbaca.`;
+    isi[AG + input.dataset.k] = String(teks && teks !== '0' ? Math.round(cariNominal(teks).nilai) : 0);
+  }
+  $('dAnggaran').close();
+  simpanSetelan(isi);
+};
+
+// ---- Cari & saring Riwayat ----
+function saring(isiBulan) {
+  const semua = $('fRentang').value === 'semua';
+  const sumber = semua ? [...data].sort((a, b) => b.tanggal.localeCompare(a.tanggal) || b.id.localeCompare(a.id)) : isiBulan;
+  const isiPilihan = (id, awal, nilai) => {
+    const s = $(id), lama = s.value;
+    if (lama && !nilai.includes(lama)) nilai = [...nilai, lama];
+    s.replaceChildren(el('option', { value: '', textContent: awal }), ...nilai.map(v => el('option', { value: v, textContent: v })));
+    s.value = lama;
+  };
+  isiPilihan('fKategori', 'Semua kategori', Object.keys(KATEGORI));
+  const nama = [...new Set(data.map(d => d.oleh).filter(Boolean))].sort();
+  isiPilihan('fOleh', 'Semua orang', nama);
+  $('fOleh').hidden = nama.length < 2 && !$('fOleh').value;
+  const cari = $('fCari').value.trim().toLowerCase(), k = $('fKategori').value, o = $('fOleh').value;
+  const hasil = sumber.filter(d => (!cari || d.ket.toLowerCase().includes(cari)) && (!k || d.kategori === k) && (!o || d.oleh === o));
+  const keluar = jumlahkan(hasil.filter(d => !masuk(d))), dapat = jumlahkan(hasil.filter(masuk));
+  $('fRingkas').textContent = hasil.length ? `${hasil.length} catatan · keluar ${rp(keluar)}` + (dapat ? ` · masuk ${rp(dapat)}` : '') : 'Tidak ada catatan yang cocok.';
+  return hasil;
+}
+$('fCari').oninput = () => gambar();
+for (const id of ['fKategori', 'fOleh', 'fRentang']) $(id).onchange = () => gambar();
 
 function gambarGrafik(isi, total) {
   // Bulan berjalan dibandingkan dengan rentang tanggal yang sama di bulan lalu

@@ -58,8 +58,28 @@ function cariTanggal(s) {
   return tanggalLokal(d);
 }
 
+const BULAN = ['jan(?:uari)?','feb(?:ruari)?','mar(?:et)?','apr(?:il)?','mei','jun[i]?','jul[i]?','(?:agustus|agu|ags|agt)','sep(?:tember)?','okt(?:ober)?','nov(?:ember)?','des(?:ember)?'];
+// "tgl 5", "tanggal 5/12", "tgl 5 desember", "5 des" -> diganti penanda supaya angkanya tidak dibaca sebagai nominal
+function tandaiTanggal(s, daftar) {
+  const nama = BULAN.join('|');
+  const re = new RegExp(`(?<![a-z0-9.,])(?:(?:tgl|tanggal)\\.?\\s*(\\d{1,2})(?:\\s*[/-]\\s*(\\d{1,2})|\\s+(${nama})(?![a-z]))?(?:(?:\\s*[/-]\\s*|\\s+)(20\\d\\d))?|(\\d{1,2})\\s+(${nama})(?![a-z])(?:\\s+(20\\d\\d))?)(?![a-z0-9]|[.,]\\d)`, 'g');
+  return s.replace(re, (asli, h1, bAngka, bNama, th1, h2, bNama2, th2) => {
+    const hari = +(h1 || h2), kata = bNama || bNama2, kini = new Date();
+    let bln = bAngka ? bAngka - 1 : kata ? BULAN.findIndex(b => new RegExp(`^${b}$`).test(kata)) : null;
+    let thn = +(th1 || th2) || kini.getFullYear();
+    // tanpa bulan/tahun: ambil yang terdekat di masa lalu
+    if (bln === null) bln = kini.getMonth() - (hari > kini.getDate() ? 1 : 0);
+    else if (!th1 && !th2 && new Date(thn, bln, hari) > kini) thn--;
+    const d = new Date(thn, bln, hari);
+    if (d.getDate() !== hari || (bAngka && (bAngka < 1 || bAngka > 12))) return asli;
+    daftar.push(tanggalLokal(d));
+    return ` xtgl${daftar.length - 1}x `;
+  });
+}
+
 function uraikan(teks, belajar = {}) {
-  const semua = teks.toLowerCase().trim();
+  const daftarTgl = [];
+  const semua = tandaiTanggal(teks.toLowerCase().trim(), daftarTgl);
   const potong = semua.split(/\n|;|\+|,(?!\d)|\s+(?:dan|sama|terus|trus|lalu)\s+/).map(x => x.trim()).filter(Boolean);
   // potongan tanpa angka digabung ke sebelahnya ("nasi sama ayam 15rb")
   const bagian = []; let sisa = '';
@@ -70,7 +90,9 @@ function uraikan(teks, belajar = {}) {
   if (sisa && bagian.length) bagian[bagian.length - 1] += ' ' + sisa;
   let tanggal = tanggalLokal();
   return bagian.map(b => {
-    tanggal = cariTanggal(b) || tanggal;
+    const tanda = b.match(/xtgl(\d+)x/);
+    tanggal = tanda ? daftarTgl[tanda[1]] : cariTanggal(b) || tanggal;
+    b = b.replace(/xtgl\d+x/g, ' ');
     const n = cariNominal(b);
     const ket = b.replace(n.teks, ' ')
       .replace(/\b(kemar[ie]n lusa|kemar[ie]n|tadi malam|semalam|hari ini|tadi|barusan|rp|buat|untuk|utk|bwt)\b/g, ' ')

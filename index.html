@@ -64,8 +64,8 @@ i.kini{background:var(--acc)}i.lalu{background:var(--muda)}
 .minus{color:var(--bad)}
 .plus{color:var(--acc)}
 .donat{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:18px}
-.donat svg{width:160px;height:160px;flex:none}
-.donat circle{fill:none;stroke-width:14}
+.donat svg{width:240px;height:240px;flex:none}
+.donat circle{fill:none;stroke-width:26}
 .donat text{fill:var(--ink);text-anchor:middle}
 .donat .ket{flex:1;min-width:130px;font-size:14px}
 .donat .ket div{margin-bottom:8px}
@@ -79,6 +79,29 @@ i.pakai{background:var(--pakai)}
 #dock{box-shadow:0 -6px 20px #0003;border-radius:16px 16px 0 0}
 #info{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(92vw,528px);z-index:5;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0;box-shadow:0 4px 14px #0003}
 #info:empty{display:none}
+.saring{display:flex;gap:6px;margin:8px 0}
+.saring select{flex:1;width:0;padding:8px 4px;font-size:14px}
+.saklar{display:flex;align-items:center;gap:6px;font-size:14px}
+.saklar input{width:20px;height:20px;accent-color:var(--acc)}
+.ag{margin-top:12px}
+.ag .alur{height:8px;background:var(--line);border-radius:4px;margin:4px 0;overflow:hidden}
+.ag .alur i{display:block;height:100%;background:var(--acc)}
+.ag.hampir .alur i{background:var(--pakai)}
+.ag.lewat .alur i{background:var(--bad)}
+.ag.lewat .sub{color:var(--bad);font-weight:600}
+.agBaris{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:14px}
+.agBaris input{width:130px}
+:root{--k1:#2a78d6;--k2:#eb6834;--k3:#eda100;--k4:#4a3aa7;--k5:#e87ba4;--k6:#8a9690}
+@media(prefers-color-scheme:dark){:root{--k1:#3987e5;--k2:#d95926;--k3:#c98500;--k4:#9085e9;--k5:#d55181;--k6:#7d8a84}}
+.donat .ket{flex-basis:100%;margin-top:10px}
+.donat>.sub{flex-basis:100%;text-align:center}
+.donat text.pct{fill:#fff;font-size:8px;font-weight:700;stroke:#0009;stroke-width:2px;paint-order:stroke}
+.donat details{flex-basis:100%}
+.donat summary{cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;font-size:14px}
+.donat .ket .baris{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.donat .ket .baris i{flex:none;margin:0}
+.donat .ket .baris span{flex:1}
+.donat .ket .baris b{min-width:44px;text-align:right}
 </style>
 </head>
 <body>
@@ -103,6 +126,10 @@ i.pakai{background:var(--pakai)}
   <div class="row"><span>Sisa bulan ini</span><strong id="vSisa"></strong></div>
   <div class="row"><span>Saldo (termasuk bulan sebelumnya)</span><strong id="vSaldo"></strong></div>
 </section>
+<section>
+  <div class="row"><h2 style="margin:0">Batas anggaran</h2><label class="saklar"><input type="checkbox" id="agAktif" role="switch"> <span id="agStatus">Nonaktif</span></label></div>
+  <div id="agIsi" hidden><div id="agDaftar"></div><button class="full" id="agAtur">Atur batas</button></div>
+</section>
 <section><h2>Saldo vs pengeluaran</h2><div class="donat" id="gDonat"></div></section>
 <section><h2>Per kategori</h2><div class="legenda"><span><i class="kini"></i><span id="lKini"></span></span><span><i class="lalu"></i><span id="lLalu"></span></span></div><div id="kat"></div></section>
 </div>
@@ -111,7 +138,16 @@ i.pakai{background:var(--pakai)}
 <section><h2>Perbandingan 6 bulan</h2><div class="kolom bulanan" id="gBulan"></div></section>
 <section><h2>Pengeluaran harian</h2><div class="sub" id="ketHari" role="status"></div><div class="kolom harian" id="gHari"></div><div class="row sub"><span>1</span><span id="tglAkhir"></span></div></section>
 </div>
-<section id="vRiwayat" hidden><div id="list"></div></section>
+<section id="vRiwayat" hidden>
+  <input id="fCari" type="search" class="full" placeholder="Cari keterangan…" aria-label="Cari keterangan" style="margin-top:0">
+  <div class="saring">
+    <select id="fKategori" aria-label="Saring kategori"></select>
+    <select id="fOleh" aria-label="Saring pencatat"></select>
+    <select id="fRentang" aria-label="Rentang waktu"><option value="bulan">Bulan ini</option><option value="semua">Semua bulan</option></select>
+  </div>
+  <div class="sub" id="fRingkas" role="status"></div>
+  <div id="list"></div>
+</section>
 </main>
 
 <div id="info" role="status"></div>
@@ -158,6 +194,17 @@ i.pakai{background:var(--pakai)}
     <button class="utama full">Simpan</button>
     <button class="full" type="button" id="eBatal">Batal</button>
     <button class="full hapus" type="button" id="eHapus">Hapus catatan</button>
+  </form>
+</dialog>
+
+<dialog id="dAnggaran">
+  <h2>Batas per bulan</h2>
+  <p class="sub">Kosongkan kalau kategori itu tidak dibatasi. Boleh diketik 500rb atau 1,5jt.</p>
+  <form id="fAnggaran">
+    <div id="agForm"></div>
+    <p class="warn" id="agGalat" role="status"></p>
+    <button class="utama full">Simpan</button>
+    <button class="full" type="button" id="agBatal">Batal</button>
   </form>
 </dialog>
 
