@@ -37,7 +37,7 @@ dialog::backdrop{background:#0008}
 .edit select{grid-column:1/-1}
 .full{width:100%;margin-top:6px}
 .warn{color:var(--bad);font-size:14px}
-.tab{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--line);padding:4px;border-radius:12px;margin-top:14px}
+.tab{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--line);padding:4px;border-radius:12px;margin-top:14px}
 .tab button{border:0;background:none}
 .tab button[aria-pressed=true]{background:var(--card);font-weight:600}
 #delta{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:14px}
@@ -71,6 +71,8 @@ i.kini{background:var(--acc)}i.lalu{background:var(--muda)}
 .donat .ket div{margin-bottom:8px}
 .donat .ket i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 i.pakai{background:var(--pakai)}
+.item>div:last-child{flex:none;white-space:nowrap}
+.item .x{padding:4px 6px}
 </style>
 </head>
 <body>
@@ -84,6 +86,8 @@ i.pakai{background:var(--pakai)}
   <span id="bulan"></span>
   <button id="next" aria-label="Bulan berikutnya">›</button>
 </div>
+<nav class="tab"><button id="tRingkasan" aria-pressed="true">Ringkasan</button><button id="tGrafik" aria-pressed="false">Grafik</button><button id="tRiwayat" aria-pressed="false">Riwayat</button></nav>
+<div id="vRingkasan">
 <div class="sub" style="margin-top:12px">Pengeluaran</div>
 <div class="total" id="total" style="margin-top:0"></div>
 <div class="sub" id="ringkas"></div>
@@ -93,12 +97,12 @@ i.pakai{background:var(--pakai)}
   <div class="row"><span>Sisa bulan ini</span><strong id="vSisa"></strong></div>
   <div class="row"><span>Saldo (termasuk bulan sebelumnya)</span><strong id="vSaldo"></strong></div>
 </section>
-<nav class="tab"><button id="tGrafik" aria-pressed="true">Grafik</button><button id="tRiwayat" aria-pressed="false">Riwayat</button></nav>
-<div id="vGrafik">
 <section><h2>Saldo vs pengeluaran</h2><div class="donat" id="gDonat"></div></section>
+<section><h2>Per kategori</h2><div class="legenda"><span><i class="kini"></i><span id="lKini"></span></span><span><i class="lalu"></i><span id="lLalu"></span></span></div><div id="kat"></div></section>
+</div>
+<div id="vGrafik" hidden>
 <section><h2>Kurva pengeluaran</h2><div class="legenda"><span><i class="kini"></i><span id="kKini"></span></span><span><i class="lalu"></i><span id="kLalu"></span></span></div><div class="sub" id="ketKurva" role="status"></div><div id="gKurva"></div><div class="row sub"><span>Tgl 1</span><span id="tglKurva"></span></div></section>
 <section><h2>Perbandingan 6 bulan</h2><div class="kolom bulanan" id="gBulan"></div></section>
-<section><h2>Per kategori</h2><div class="legenda"><span><i class="kini"></i><span id="lKini"></span></span><span><i class="lalu"></i><span id="lLalu"></span></span></div><div id="kat"></div></section>
 <section><h2>Pengeluaran harian</h2><div class="sub" id="ketHari" role="status"></div><div class="kolom harian" id="gHari"></div><div class="row sub"><span>1</span><span id="tglAkhir"></span></div></section>
 </div>
 <section id="vRiwayat" hidden><div id="list"></div></section>
@@ -133,6 +137,18 @@ i.pakai{background:var(--pakai)}
     <input id="sandi" type="password" class="full" placeholder="Kata sandi" autocomplete="current-password" required>
     <p class="warn" id="galatMasuk" role="status"></p>
     <button class="utama full">Masuk</button>
+  </form>
+</dialog>
+
+<dialog id="dEdit">
+  <h2>Ubah catatan</h2>
+  <form id="fEdit">
+    <label class="sub" for="eKet">Keterangan</label><input id="eKet" class="full" required>
+    <label class="sub" for="eJumlah">Nominal (Rp)</label><input id="eJumlah" type="number" inputmode="numeric" min="1" step="1" class="full" required>
+    <label class="sub" for="eTanggal">Tanggal</label><input id="eTanggal" type="date" class="full" required>
+    <label class="sub" for="eKategori">Kategori</label><select id="eKategori" class="full"></select>
+    <button class="utama full">Simpan</button>
+    <button class="full" type="button" id="eBatal">Batal</button>
   </form>
 </dialog>
 

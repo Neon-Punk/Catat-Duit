@@ -50,6 +50,7 @@ function gambar() {
       el('div', { className: 'sub' }, new Date(d.tanggal + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ' · ',
         pilihKategori(d.kategori, k => { d.kategori = k; d.kirim = idBaru(); const kunci = d.ket.toLowerCase(); belajar[kunci] = k; taruh('cd_belajar', belajar); taruh('cd_kamus_antre', { ...ambil('cd_kamus_antre', {}), [kunci]: k }); simpan(); }))),
     el('div', {}, el('strong', { className: masuk(d) ? 'plus' : '', textContent: (masuk(d) ? '+' : '') + rp(d.jumlah) }),
+      el('button', { className: 'x', textContent: '✎', ariaLabel: 'Ubah', onclick: () => ubah(d) }),
       el('button', { className: 'x', textContent: '✕', ariaLabel: 'Hapus', onclick: () => { if (confirm(`Hapus "${d.ket}" ${rp(d.jumlah)}?`)) hapus([d.id]); } })))));
 }
 
@@ -275,10 +276,39 @@ function gambarKurva(isi, lalu, hariIni) {
   $('kLalu').textContent = namaBulan(lalu, 'long') + (z.length ? '' : ' (belum ada data)');
   $('tglKurva').textContent = `Tgl ${n}`;
 }
-for (const id of ['tGrafik', 'tRiwayat']) $(id).onclick = () => {
-  const g = id === 'tGrafik';
-  $('vGrafik').hidden = !g; $('vRiwayat').hidden = g;
-  $('tGrafik').setAttribute('aria-pressed', g); $('tRiwayat').setAttribute('aria-pressed', !g);
+const MENU = ['Ringkasan', 'Grafik', 'Riwayat'];
+for (const nama of MENU) $('t' + nama).onclick = () => {
+  MENU.forEach(n => { $('v' + n).hidden = n !== nama; $('t' + n).setAttribute('aria-pressed', n === nama); });
+  scrollTo(0, 0);
+};
+
+// ---- Ubah catatan ----
+let idUbah = null;
+function ubah(d) {
+  idUbah = d.id;
+  $('eKategori').replaceChildren(...Object.keys(KATEGORI).map(k => el('option', { value: k, textContent: k })));
+  $('eKet').value = d.ket; $('eJumlah').value = d.jumlah; $('eTanggal').value = d.tanggal; $('eKategori').value = d.kategori;
+  $('dEdit').showModal();
+}
+$('eBatal').onclick = () => $('dEdit').close();
+$('fEdit').onsubmit = e => {
+  e.preventDefault();
+  // dicari ulang lewat id, karena daftar bisa diganti oleh sinkronisasi saat dialog terbuka
+  const d = data.find(x => x.id === idUbah);
+  $('dEdit').close();
+  if (!d) return info('Catatan itu sudah dihapus di perangkat lain.');
+  const jumlah = Math.round(+$('eJumlah').value), ket = $('eKet').value.trim();
+  if (!(jumlah > 0) || !ket) return info('Keterangan dan nominal wajib diisi.');
+  const kategori = $('eKategori').value;
+  if (kategori !== d.kategori) {
+    const kunci = ket.toLowerCase();
+    belajar[kunci] = kategori; taruh('cd_belajar', belajar);
+    taruh('cd_kamus_antre', { ...ambil('cd_kamus_antre', {}), [kunci]: kategori });
+  }
+  Object.assign(d, { ket, jumlah, tanggal: $('eTanggal').value, kategori, kirim: idBaru() });
+  bulan = d.tanggal.slice(0, 7);
+  info('✓ Catatan diperbarui.');
+  simpan();
 };
 
 gambar();
