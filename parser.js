@@ -1,15 +1,17 @@
 // Pengurai teks santai -> transaksi. Jalan di perangkat, tanpa internet.
 const KATEGORI = {
-  'Makan & Minum': ['makan','minum','sarapan','kopi','teh','es','nasi','mie','bakso','soto','ayam','gorengan','jajan','snack','cemilan','warteg','resto','gofood','grabfood','shopeefood','martabak','roti','air mineral','aqua','boba','sate','seblak','cilok','cireng','siomay','batagor','gado','pecel','padang','kantin'],
+  'Makan & Minum': ['makan','minum','sarapan','teh','es','nasi','mie','bakso','soto','ayam','warteg','resto','gofood','grabfood','shopeefood','roti','air mineral','aqua','sate','gado','pecel','padang','kantin'],
+  'Jajan': ['jajan','snack','cemilan','camilan','kopi','boba','chatime','chat time','mixue','starbucks','janji jiwa','kopi kenangan','es krim','eskrim','dessert','gorengan','martabak','seblak','cilok','cireng','siomay','batagor','nongkrong'],
   'Transportasi': ['parkir','bensin','pertalite','pertamax','solar','ojek','ojol','gojek','goride','gocar','grab','maxim','angkot','bus','busway','transjakarta','krl','mrt','lrt','kereta','tol','etoll','tambal ban','bengkel','service motor','servis motor','oli','taksi','travel','pak ogah'],
   'Belanja': ['belanja','baju','celana','sepatu','sandal','tas','shopee','tokopedia','lazada','tiktok shop','indomaret','alfamart','supermarket','skincare','kosmetik','potong rambut','cukur'],
-  'Rumah Tangga': ['sabun','shampo','sampo','odol','deterjen','galon','gas','lpg','sayur','beras','minyak goreng','telur','bumbu','pasar','laundry','londri','iuran','sampah','keamanan'],
+  'Rumah Tangga': ['sabun','shampo','sampo','odol','deterjen','galon','gas','lpg','sayur','beras','minyak goreng','telur','bumbu','pasar','laundry','londri','iuran','sampah','keamanan','bayar gaji','gaji art','gaji pembantu'],
   'Tagihan': ['listrik','token','pln','pdam','air pam','wifi','indihome','internet','pulsa','kuota','paket data','kos','kost','kontrakan','sewa','cicilan','angsuran','bpjs','asuransi','pajak','langganan','admin bank'],
   'Kesehatan': ['obat','apotek','apotik','dokter','klinik','puskesmas','rumah sakit','vitamin','masker','periksa'],
   'Pendidikan': ['sekolah','spp','buku','kursus','les','kuliah','fotokopi','fotocopy','print','ngeprint','alat tulis','pulpen'],
   'Hiburan': ['nonton','bioskop','game','topup','top up','diamond','netflix','spotify','youtube','liburan','wisata','rokok','karaoke','futsal'],
   'Sosial & Sedekah': ['pengamen','ngamen','pengemis','sedekah','infaq','infak','zakat','sumbangan','kondangan','amplop','amal','masjid','kotak amal','kasih orang','donasi','santunan'],
-  'Lainnya': []
+  'Lainnya': [],
+  'Pemasukan': ['gaji','gajian','bonus','thr','pemasukan','uang masuk','terima','nerima','dapat uang','dapet uang','dikasih','transferan','honor','upah','komisi','hasil jualan','refund','cashback','saldo awal']
 };
 const SLANG = { seceng:1000, noceng:2000, goceng:5000, ceban:10000, goban:50000, gocap:50000, cepek:100000, ceceng:1000, sejuta:1000000, seribu:1000, sepuluh:10 };
 const SATUAN = { ribu:1e3, rb:1e3, k:1e3, juta:1e6, jt:1e6, perak:1 };

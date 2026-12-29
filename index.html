@@ -9,8 +9,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#f4f6f3;--card:#fff;--ink:#17211d;--sub:#66736d;--line:#e2e7e3;--acc:#0f6b50;--muda:#a9b5ae;--bad:#b3261e}
-@media(prefers-color-scheme:dark){:root{--bg:#101513;--card:#19211e;--ink:#e8eeea;--sub:#97a59e;--line:#2a3531;--acc:#3fb68f;--muda:#55655e;--bad:#f2a19b}}
+:root{--bg:#f4f6f3;--card:#fff;--ink:#17211d;--sub:#66736d;--line:#e2e7e3;--acc:#0f6b50;--pakai:#d9822b;--muda:#a9b5ae;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#101513;--card:#19211e;--ink:#e8eeea;--sub:#97a59e;--line:#2a3531;--acc:#3fb68f;--pakai:#d98a3a;--muda:#55655e;--bad:#f2a19b}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
 main{max-width:560px;margin:auto;padding:16px 16px 220px}
@@ -60,6 +60,17 @@ i.kini{background:var(--acc)}i.lalu{background:var(--muda)}
 .kat i.lalu{height:5px}
 #gKurva svg{display:block;width:100%;height:auto;margin-top:8px;overflow:visible;touch-action:pan-y}
 #gKurva path{fill:none;stroke-width:2.5;stroke-linecap:round}
+.uang .row{padding:3px 0}
+.minus{color:var(--bad)}
+.plus{color:var(--acc)}
+.donat{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:18px}
+.donat svg{width:160px;height:160px;flex:none}
+.donat circle{fill:none;stroke-width:14}
+.donat text{fill:var(--ink);text-anchor:middle}
+.donat .ket{flex:1;min-width:130px;font-size:14px}
+.donat .ket div{margin-bottom:8px}
+.donat .ket i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+i.pakai{background:var(--pakai)}
 </style>
 </head>
 <body>
@@ -73,11 +84,18 @@ i.kini{background:var(--acc)}i.lalu{background:var(--muda)}
   <span id="bulan"></span>
   <button id="next" aria-label="Bulan berikutnya">›</button>
 </div>
-<div class="total" id="total"></div>
+<div class="sub" style="margin-top:12px">Pengeluaran</div>
+<div class="total" id="total" style="margin-top:0"></div>
 <div class="sub" id="ringkas"></div>
 <div id="delta"></div>
+<section class="uang">
+  <div class="row"><span>💰 Pemasukan</span><strong id="vMasuk"></strong></div>
+  <div class="row"><span>Sisa bulan ini</span><strong id="vSisa"></strong></div>
+  <div class="row"><span>Saldo (termasuk bulan sebelumnya)</span><strong id="vSaldo"></strong></div>
+</section>
 <nav class="tab"><button id="tGrafik" aria-pressed="true">Grafik</button><button id="tRiwayat" aria-pressed="false">Riwayat</button></nav>
 <div id="vGrafik">
+<section><h2>Saldo vs pengeluaran</h2><div class="donat" id="gDonat"></div></section>
 <section><h2>Kurva pengeluaran</h2><div class="legenda"><span><i class="kini"></i><span id="kKini"></span></span><span><i class="lalu"></i><span id="kLalu"></span></span></div><div class="sub" id="ketKurva" role="status"></div><div id="gKurva"></div><div class="row sub"><span>Tgl 1</span><span id="tglKurva"></span></div></section>
 <section><h2>Perbandingan 6 bulan</h2><div class="kolom bulanan" id="gBulan"></div></section>
 <section><h2>Per kategori</h2><div class="legenda"><span><i class="kini"></i><span id="lKini"></span></span><span><i class="lalu"></i><span id="lLalu"></span></span></div><div id="kat"></div></section>
@@ -88,7 +106,7 @@ i.kini{background:var(--acc)}i.lalu{background:var(--muda)}
 
 <div id="dock"><div>
   <div id="info" role="status"></div>
-  <textarea id="teks" rows="2" placeholder="2000 parkir, 3rb pengamen, kopi 5k"></textarea>
+  <textarea id="teks" rows="2" placeholder="2000 parkir, kopi 5k, gaji 3jt"></textarea>
   <div class="row" style="margin-top:8px">
     <span>
       <button id="bKamera">📷 Foto</button>

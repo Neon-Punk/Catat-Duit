@@ -30,19 +30,26 @@ function gambar() {
   const [y, m] = bulan.split('-').map(Number);
   $('bulan').textContent = new Date(y, m - 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
   const isi = data.filter(d => d.tanggal.startsWith(bulan)).sort((a, b) => b.tanggal.localeCompare(a.tanggal) || b.id.localeCompare(a.id));
-  const total = isi.reduce((s, d) => s + d.jumlah, 0);
+  const keluar = isi.filter(d => !masuk(d));
+  const total = jumlahkan(keluar), pendapatan = jumlahkan(isi.filter(masuk));
   $('total').textContent = rp(total);
-  const hariIni = isi.filter(d => d.tanggal === tanggalLokal()).reduce((s, d) => s + d.jumlah, 0);
-  $('ringkas').textContent = `${isi.length} transaksi` + (bulan === tanggalLokal().slice(0, 7) ? ` · hari ini ${rp(hariIni)}` : '');
+  const rpSisa = n => (n < 0 ? '−' : '') + rp(Math.abs(n));
+  const tulis = (id, n) => { $(id).textContent = rpSisa(n); $(id).classList.toggle('minus', n < 0); };
+  tulis('vMasuk', pendapatan);
+  tulis('vSisa', pendapatan - total);
+  tulis('vSaldo', data.filter(d => d.tanggal.slice(0, 7) <= bulan).reduce((s, d) => s + (masuk(d) ? d.jumlah : -d.jumlah), 0));
+  gambarDonat(total, data.filter(d => d.tanggal.slice(0, 7) <= bulan).reduce((s, d) => s + (masuk(d) ? d.jumlah : -d.jumlah), 0));
+  const hariIni = keluar.filter(d => d.tanggal === tanggalLokal()).reduce((s, d) => s + d.jumlah, 0);
+  $('ringkas').textContent = `${keluar.length} transaksi` + (bulan === tanggalLokal().slice(0, 7) ? ` · hari ini ${rp(hariIni)}` : '');
 
-  gambarGrafik(isi, total);
+  gambarGrafik(keluar, total);
 
   $('list').replaceChildren(...isi.map(d => el('div', { className: 'item row' },
     el('div', {},
       el('div', { textContent: d.ket }),
       el('div', { className: 'sub' }, new Date(d.tanggal + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ' · ',
         pilihKategori(d.kategori, k => { d.kategori = k; d.kirim = idBaru(); const kunci = d.ket.toLowerCase(); belajar[kunci] = k; taruh('cd_belajar', belajar); taruh('cd_kamus_antre', { ...ambil('cd_kamus_antre', {}), [kunci]: k }); simpan(); }))),
-    el('div', {}, el('strong', { textContent: rp(d.jumlah) }),
+    el('div', {}, el('strong', { className: masuk(d) ? 'plus' : '', textContent: (masuk(d) ? '+' : '') + rp(d.jumlah) }),
       el('button', { className: 'x', textContent: '✕', ariaLabel: 'Hapus', onclick: () => { if (confirm(`Hapus "${d.ket}" ${rp(d.jumlah)}?`)) hapus([d.id]); } })))));
 }
 
@@ -51,7 +58,7 @@ function tambah(baru) {
   data.push(...baru);
   bulan = baru[0].tanggal.slice(0, 7);
   simpan();
-  const ringkas = baru.length > 3 ? `${baru.length} transaksi, ${rp(baru.reduce((s, x) => s + x.jumlah, 0))}` : baru.map(x => `${x.ket} ${rp(x.jumlah)} → ${x.kategori}`).join('; ');
+  const ringkas = baru.length > 3 ? `${baru.length} transaksi dicatat` + [['keluar', baru.filter(x => !masuk(x))], ['masuk', baru.filter(masuk)]].filter(([, a]) => a.length).map(([n, a]) => `, ${n} ${rp(jumlahkan(a))}`).join('') : baru.map(x => `${x.ket} ${rp(x.jumlah)} → ${x.kategori}`).join('; ');
   info('✓ ' + ringkas, () => { hapus(ids); info('Dibatalkan.'); });
 }
 
@@ -141,19 +148,42 @@ $('prev').onclick = () => geser(-1);
 $('next').onclick = () => geser(1);
 function geser(n) { const [y, m] = bulan.split('-').map(Number); bulan = tanggalLokal(new Date(y, m - 1 + n, 1)).slice(0, 7); gambar(); }
 
-const IKON = { 'Makan & Minum':'🍜', 'Transportasi':'🛵', 'Belanja':'🛍️', 'Rumah Tangga':'🏠', 'Tagihan':'🧾', 'Kesehatan':'💊', 'Pendidikan':'📚', 'Hiburan':'🎮', 'Sosial & Sedekah':'🤝', 'Lainnya':'📦' };
+const IKON = { 'Makan & Minum':'🍜', 'Transportasi':'🛵', 'Belanja':'🛍️', 'Rumah Tangga':'🏠', 'Tagihan':'🧾', 'Kesehatan':'💊', 'Pendidikan':'📚', 'Hiburan':'🎮', 'Sosial & Sedekah':'🤝', 'Lainnya':'📦', 'Jajan':'🧋', 'Pemasukan':'💰' };
+const masuk = d => d.kategori === 'Pemasukan';
+const pengeluaran = () => data.filter(d => !masuk(d));
 const jumlahkan = a => a.reduce((s, d) => s + d.jumlah, 0);
 const singkat = n => n >= 1e6 ? (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + 'jt' : n >= 1e3 ? (n / 1e3).toLocaleString('id-ID', { maximumFractionDigits: n < 1e4 ? 1 : 0 }) + 'rb' : String(n);
 const bulanKe = (b, n) => { const [y, m] = b.split('-').map(Number); return tanggalLokal(new Date(y, m - 1 + n, 1)).slice(0, 7); };
 const namaBulan = (b, gaya = 'short') => new Date(b + '-01T00:00').toLocaleDateString('id-ID', { month: gaya });
 const perKategori = a => a.reduce((o, d) => (o[d.kategori] = (o[d.kategori] || 0) + d.jumlah, o), {});
 
+// Donat: dari uang yang tersedia, berapa terpakai bulan ini dan berapa masih tersisa
+function gambarDonat(keluar, saldo) {
+  const wadah = $('gDonat'), tersedia = keluar + saldo;
+  if (!data.some(masuk)) return wadah.replaceChildren(el('div', { className: 'sub', textContent: 'Catat pemasukan atau saldo awal dulu, misalnya: saldo awal 750rb' }));
+  const persen = tersedia > 0 ? keluar / tersedia * 100 : 100;
+  const bagian = Math.min(100, persen);
+  const svgEl = (tag, attr, teks) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attr) e.setAttribute(k, attr[k]); if (teks) e.textContent = teks; return e; };
+  const label = tersedia > 0 && saldo >= 0 ? Math.round(persen) + '%' : 'Minus';
+  const svg = svgEl('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': `Terpakai ${rp(keluar)}, saldo ${saldo < 0 ? 'minus ' : ''}${rp(Math.abs(saldo))}` });
+  // pathLength 100 supaya panjang busur = persen; celah kecil memisahkan dua warna
+  const celah = bagian > 1 && bagian < 99 ? 1 : 0;
+  const busur = (warna, panjang, mulai) => svgEl('circle', { cx: 60, cy: 60, r: 50, pathLength: 100, transform: 'rotate(-90 60 60)', style: `stroke:var(${warna})`, 'stroke-dasharray': `${Math.max(0, panjang - celah)} 100`, 'stroke-dashoffset': -mulai });
+  if (bagian < 100) svg.append(busur('--acc', 100 - bagian, bagian));
+  if (bagian > 0) svg.append(busur(saldo < 0 ? '--bad' : '--pakai', bagian, 0));
+  svg.append(svgEl('text', { x: 60, y: 62, style: 'font-size:22px;font-weight:700' }, label), svgEl('text', { x: 60, y: 78, style: 'font-size:10px' }, saldo < 0 ? 'melebihi' : 'terpakai'));
+  const baris = (kelas, nama, nilai) => el('div', {}, el('i', { className: kelas }), nama, el('br'), el('strong', { textContent: nilai }));
+  wadah.replaceChildren(svg, el('div', { className: 'ket' },
+    baris('pakai', 'Pengeluaran bulan ini', rp(keluar)),
+    baris('kini', saldo < 0 ? 'Saldo (kurang)' : 'Saldo tersisa', (saldo < 0 ? '−' : '') + rp(Math.abs(saldo)))));
+}
+
 function gambarGrafik(isi, total) {
   // Bulan berjalan dibandingkan dengan rentang tanggal yang sama di bulan lalu
   const berjalan = bulan === tanggalLokal().slice(0, 7);
   const batas = berjalan ? +tanggalLokal().slice(8) : 31;
   const lalu = bulanKe(bulan, -1);
-  const isiLalu = data.filter(d => d.tanggal.startsWith(lalu) && +d.tanggal.slice(8) <= batas);
+  const isiLalu = pengeluaran().filter(d => d.tanggal.startsWith(lalu) && +d.tanggal.slice(8) <= batas);
   const totalLalu = jumlahkan(isiLalu);
   const rentang = berjalan ? ` (tgl 1–${batas})` : '';
   const beda = total - totalLalu;
@@ -165,7 +195,7 @@ function gambarGrafik(isi, total) {
   const kini = tanggalLokal().slice(0, 7);
   const akhir = bulanKe(bulan, 5) < kini ? bulanKe(bulan, 2) : kini > bulan ? kini : bulan;
   const enam = [-5, -4, -3, -2, -1, 0].map(n => bulanKe(akhir, n));
-  const nilai = enam.map(b => jumlahkan(data.filter(d => d.tanggal.startsWith(b))));
+  const nilai = enam.map(b => jumlahkan(pengeluaran().filter(d => d.tanggal.startsWith(b))));
   const maks = Math.max(...nilai, 1);
   $('gBulan').replaceChildren(...enam.map((b, i) => {
     const batang = el('i'); batang.style.height = (nilai[i] / maks * 85) + '%';
@@ -208,7 +238,7 @@ function gambarGrafik(isi, total) {
 function gambarKurva(isi, lalu, hariIni) {
   const jumlahHari = b => { const [y, m] = b.split('-').map(Number); return new Date(y, m, 0).getDate(); };
   const akumulasi = (daftar, n) => { let s = 0; return Array.from({ length: n }, (_, i) => s += jumlahkan(daftar.filter(d => +d.tanggal.slice(8) === i + 1))); };
-  const isiLalu = data.filter(d => d.tanggal.startsWith(lalu));
+  const isiLalu = pengeluaran().filter(d => d.tanggal.startsWith(lalu));
   const a = akumulasi(isi, hariIni || jumlahHari(bulan));
   const z = isiLalu.length ? akumulasi(isiLalu, jumlahHari(lalu)) : [];
   const n = Math.max(jumlahHari(bulan), z.length), maks = Math.max(...a, ...z, 1);
