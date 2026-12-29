@@ -16,8 +16,12 @@ function pilihKategori(nilai, ubah) {
   s.value = nilai; s.onchange = () => ubah(s.value);
   return s;
 }
+let waktuInfo;
 function info(pesan, urungkan) {
-  $('info').replaceChildren(pesan);
+  clearTimeout(waktuInfo);
+  // pesan hilang sendiri, kecuali yang masih berproses ("Membaca foto…")
+  if (pesan && !pesan.endsWith('…')) waktuInfo = setTimeout(() => $('info').replaceChildren(), 7000);
+  $('info').replaceChildren(...(pesan ? [pesan] : []));
   if (urungkan) $('info').append(' ', el('button', { textContent: 'Urungkan', onclick: urungkan }));
 }
 const simpan = () => { taruh('cd_data', data); gambar(); if (typeof sinkron === 'function') sinkron(); };
@@ -66,6 +70,7 @@ $('bSimpan').onclick = () => {
   if (!baru.length) return info('Nominalnya belum ketemu. Contoh: 2000 parkir');
   baru.forEach(x => delete x.ditebak);
   $('teks').value = '';
+  panel(false);
   tambah(baru);
 };
 $('teks').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('bSimpan').click(); } };
@@ -114,8 +119,14 @@ function cek(item, total) {
   $('dCek').showModal();
 }
 $('cekBatal').onclick = () => $('dCek').close();
-$('bKamera').onclick = () => $('kamera').click();
-$('bGaleri').onclick = () => $('galeri').click();
+function panel(buka) {
+  $('dock').hidden = !buka; $('bBuka').hidden = buka;
+  if (buka) $('teks').focus();
+}
+$('bBuka').onclick = () => panel(true);
+$('bTutup').onclick = () => panel(false);
+$('bKamera').onclick = () => { panel(false); $('kamera').click(); };
+$('bGaleri').onclick = () => { panel(false); $('galeri').click(); };
 for (const id of ['kamera', 'galeri']) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) bacaFoto(f); };
 
 // ---- Pengaturan, ekspor, cadangan ----
@@ -217,7 +228,7 @@ function gambarGrafik(isi, total) {
       garis(v, 'kini'), garis(w, 'lalu'),
       el('div', { className: 'sub', textContent: (total ? `${Math.round(v / total * 100)}% dari total` : '') + (totalLalu ? ` · ${v === w ? 'tetap' : (v > w ? '▲ naik ' : '▼ turun ') + rp(Math.abs(v - w))}` : '') }));
   }));
-  if (!semua.length) $('kat').textContent = 'Belum ada catatan. Ketik di bawah, misalnya: 2000 buat parkir';
+  if (!semua.length) $('kat').textContent = 'Belum ada catatan. Tekan ＋ Catat, lalu ketik misalnya: 2000 buat parkir';
 
   const [y, m] = bulan.split('-').map(Number);
   const hari = Array.from({ length: new Date(y, m, 0).getDate() }, () => 0);
