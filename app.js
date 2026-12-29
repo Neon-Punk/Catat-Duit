@@ -51,13 +51,13 @@ function gambar() {
   $('list').replaceChildren(...isi.map(d => el('div', { className: 'item row' },
     el('div', {},
       el('div', { textContent: d.ket }),
-      el('div', { className: 'sub', textContent: new Date(d.tanggal + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ' · ' + d.kategori })),
+      el('div', { className: 'sub', textContent: new Date(d.tanggal + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ' · ' + d.kategori + (d.oleh ? ' · ' + d.oleh : '') })),
     el('div', {}, el('strong', { className: masuk(d) ? 'plus' : '', textContent: (masuk(d) ? '+' : '') + rp(d.jumlah) }),
       el('button', { className: 'x', textContent: '✎', ariaLabel: 'Ubah', onclick: () => ubah(d) })))));
 }
 
 function tambah(baru) {
-  const ids = baru.map(x => { x.kirim = idBaru(); return (x.id = idBaru()); });
+  const ids = baru.map(x => { x.kirim = idBaru(); x.oleh = ambil('cd_nama', '') || undefined; return (x.id = idBaru()); });
   data.push(...baru);
   bulan = baru[0].tanggal.slice(0, 7);
   simpan();
@@ -138,7 +138,7 @@ function unduh(nama, isi, tipe) {
 }
 $('bCsv').onclick = () => {
   const q = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-  unduh(`pengeluaran-${bulan}.csv`, '\ufefftanggal;keterangan;kategori;jumlah\n' + data.filter(d => d.tanggal.startsWith(bulan)).map(d => [d.tanggal, q(d.ket), q(d.kategori), d.jumlah].join(';')).join('\n'), 'text/csv');
+  unduh(`pengeluaran-${bulan}.csv`, '\ufefftanggal;keterangan;kategori;jumlah;dicatat oleh\n' + data.filter(d => d.tanggal.startsWith(bulan)).map(d => [d.tanggal, q(d.ket), q(d.kategori), d.jumlah, q(d.oleh || '')].join(';')).join('\n'), 'text/csv');
 };
 $('bCadang').onclick = () => unduh(`cadangan-catatduit-${tanggalLokal()}.json`, JSON.stringify({ data, belajar }), 'application/json');
 $('bPulih').onclick = () => $('pulih').click();

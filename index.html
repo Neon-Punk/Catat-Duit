@@ -164,6 +164,16 @@ i.pakai{background:var(--pakai)}
 <dialog id="dSet">
   <h2>Pengaturan</h2>
   <p class="sub" id="statusSync" role="status"></p>
+  <h2>Anggota</h2>
+  <p class="sub" id="pesanAnggota" role="status"></p>
+  <div id="daftarAnggota"></div>
+  <form id="fAnggota" hidden>
+    <input id="aNama" class="full" placeholder="Nama" maxlength="30" required>
+    <input id="aEmail" type="email" class="full" placeholder="Email" autocomplete="off" required>
+    <input id="aSandi" type="password" class="full" placeholder="Kata sandi (min. 8 karakter)" minlength="8" autocomplete="new-password" required>
+    <button class="full">＋ Tambah anggota</button>
+  </form>
+  <hr>
   <button class="full" id="bKeluar">Keluar dari akun</button>
   <hr>
   <button class="full" id="bCsv">Unduh laporan (CSV / Excel)</button>
